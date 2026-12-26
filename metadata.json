@@ -1,0 +1,6 @@
+{
+  "name": "Shree Guru Jee Sweets & Namkeen",
+  "description": "Local food ordering, 10 km delivery radius map, live order tracking, and multi-role operations platform for Shree Guru Jee Sweets & Namkeen in Belaganj, Gaya.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

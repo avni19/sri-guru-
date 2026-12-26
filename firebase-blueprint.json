@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "StoreConfig": {
+      "title": "Store Configuration",
+      "description": "Operating location, delivery radius, fees, taxes, hours, banners, and payment settings.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "mapsLink": { "type": "string", "maxLength": 300 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "deliveryRadiusKm": { "type": "number" },
+        "maxDeliveryKm": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "freeDeliveryThreshold": { "type": "number" },
+        "baseDeliveryCharge": { "type": "number" },
+        "perKmCharge": { "type": "number" },
+        "taxPercent": { "type": "number" },
+        "isAcceptingOrders": { "type": "boolean" },
+        "openTime": { "type": "string", "maxLength": 16 },
+        "closeTime": { "type": "string", "maxLength": 16 },
+        "avgPrepMins": { "type": "number" },
+        "paymentMethods": { "type": "array" },
+        "zones": { "type": "array" },
+        "banners": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "address", "lat", "lng", "deliveryRadiusKm", "minOrderAmount", "baseDeliveryCharge", "taxPercent", "isAcceptingOrders"]
+    },
+    "Category": {
+      "title": "Food Category",
+      "description": "Menu category configured by business owner.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 60 },
+        "slug": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 200 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "sortOrder", "isActive"]
+    },
+    "MenuItem": {
+      "title": "Menu Item",
+      "description": "Sellable food product with pricing, availability, and customizations.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "categoryId": { "type": "string", "maxLength": 80 },
+        "categoryName": { "type": "string", "maxLength": 60 },
+        "price": { "type": "number" },
+        "discountedPrice": { "type": "number" },
+        "isVeg": { "type": "boolean" },
+        "isAvailable": { "type": "boolean" },
+        "prepTimeMins": { "type": "number" },
+        "unitLabel": { "type": "string", "maxLength": 40 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "visualTheme": { "type": "string", "maxLength": 40 },
+        "isPopular": { "type": "boolean" },
+        "isRecommended": { "type": "boolean" },
+        "isTodaySpecial": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "customizations": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "categoryId", "categoryName", "price", "isVeg", "isAvailable", "prepTimeMins"]
+    },
+    "Coupon": {
+      "title": "Discount Coupon",
+      "description": "Promotional coupon rules validated on order placement.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 32 },
+        "description": { "type": "string", "maxLength": 160 },
+        "type": { "type": "string", "enum": ["percent", "fixed"] },
+        "value": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "maxDiscount": { "type": "number" },
+        "usageLimit": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "firstOrderOnly": { "type": "boolean" },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "type", "value", "minOrderAmount", "isActive"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Customer profile containing contact info, saved addresses, and favorites.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "role": { "type": "string", "enum": ["customer", "owner", "kitchen", "delivery"] },
+        "savedAddresses": { "type": "array" },
+        "favorites": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role"]
+    },
+    "StaffMember": {
+      "title": "Staff Member",
+      "description": "Owner, kitchen, or delivery staff record with RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "role": { "type": "string", "enum": ["owner", "kitchen", "delivery"] },
+        "vehicleInfo": { "type": "string", "maxLength": 100 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "phone", "role", "isActive"]
+    },
+    "Order": {
+      "title": "Food Order",
+      "description": "Customer order with pricing snapshot, distance eligibility, status workflow, and delivery assignment.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "idempotencyKey": { "type": "string", "maxLength": 80 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 350 },
+        "landmark": { "type": "string", "maxLength": 160 },
+        "deliveryLat": { "type": "number" },
+        "deliveryLng": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "estimatedMins": { "type": "number" },
+        "instructions": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 32 },
+        "deliveryCharge": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "COD", "ONLINE", "CARD"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "failed", "refund_pending", "refunded"] },
+        "paymentRef": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["received", "accepted", "preparing", "ready", "out_for_delivery", "delivered", "cancelled"] },
+        "assignedDeliveryEmail": { "type": "string", "maxLength": 160 },
+        "assignedDeliveryName": { "type": "string", "maxLength": 100 },
+        "cancelReason": { "type": "string", "maxLength": 240 },
+        "refundNote": { "type": "string", "maxLength": 240 },
+        "statusHistory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "idempotencyKey", "customerUid", "customerName", "customerPhone", "address", "deliveryLat", "deliveryLng", "distanceKm", "items", "subtotal", "deliveryCharge", "taxAmount", "totalAmount", "paymentMethod", "paymentStatus", "status"]
+    },
+    "Complaint": {
+      "title": "Customer Complaint",
+      "description": "Support ticket raised by a customer against an order.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "resolutionNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerUid", "customerName", "subject", "message", "status"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Immutable record of important business, order, pricing, and staff actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "actorRole": { "type": "string", "maxLength": 24 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 40 },
+        "entityId": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "entityType", "entityId"]
+    }
+  },
+  "firestore": {
+    "/config/store": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Public restaurant config, delivery radius, fees, and payment settings."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Editable food menu categories."
+    },
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Menu catalog with prices, discounts, availability, and customization options."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional coupons managed by the business owner."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profiles with saved addresses and favorite dish IDs."
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff roster keyed by normalized email for owner, kitchen, and delivery RBAC."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders, pricing snapshots, statuses, and delivery assignments."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Customer support tickets linked to orders."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable operational audit logs visible to the business owner."
+    }
+  }
+}

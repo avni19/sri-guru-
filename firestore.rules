@@ -1,0 +1,345 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\.@\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email;
+    }
+
+    function isBootstrapOwner() {
+      return isVerified() && userEmail() == 'avnish7870@gmail.com';
+    }
+
+    function staffPath(email) {
+      return /databases/$(database)/documents/staff/$(email);
+    }
+
+    function hasStaffRole(roleName) {
+      return isVerified()
+        && exists(staffPath(userEmail()))
+        && get(staffPath(userEmail())).data.isActive == true
+        && get(staffPath(userEmail())).data.role == roleName;
+    }
+
+    function isOwner() {
+      return isBootstrapOwner() || hasStaffRole('owner');
+    }
+
+    function isKitchen() {
+      return isOwner() || hasStaffRole('kitchen');
+    }
+
+    function isDelivery() {
+      return isOwner() || hasStaffRole('delivery');
+    }
+
+    function isAnyStaff() {
+      return isOwner() || hasStaffRole('kitchen') || hasStaffRole('delivery');
+    }
+
+    // Entity validation blueprints
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll(['name', 'address', 'lat', 'lng', 'deliveryRadiusKm', 'minOrderAmount', 'baseDeliveryCharge', 'taxPercent', 'isAcceptingOrders'])
+        && data.keys().hasOnly([
+          'name', 'tagline', 'address', 'phone', 'mapsLink', 'lat', 'lng',
+          'deliveryRadiusKm', 'maxDeliveryKm', 'minOrderAmount', 'freeDeliveryThreshold',
+          'baseDeliveryCharge', 'perKmCharge', 'taxPercent', 'isAcceptingOrders',
+          'openTime', 'closeTime', 'avgPrepMins', 'paymentMethods', 'zones', 'banners', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.address is string && data.address.size() <= 300
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.deliveryRadiusKm is number && data.deliveryRadiusKm > 0 && data.deliveryRadiusKm <= 50
+        && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 50000
+        && data.baseDeliveryCharge is number && data.baseDeliveryCharge >= 0 && data.baseDeliveryCharge <= 5000
+        && data.taxPercent is number && data.taxPercent >= 0 && data.taxPercent <= 30
+        && data.isAcceptingOrders is bool
+        && (!('paymentMethods' in data) || (data.paymentMethods is list && data.paymentMethods.size() <= 8))
+        && (!('zones' in data) || (data.zones is list && data.zones.size() <= 12))
+        && (!('banners' in data) || (data.banners is list && data.banners.size() <= 8));
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'slug', 'sortOrder', 'isActive'])
+        && data.keys().hasOnly(['name', 'slug', 'description', 'sortOrder', 'isActive', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+        && data.slug is string && data.slug.size() > 0 && data.slug.size() <= 60
+        && (!('description' in data) || (data.description is string && data.description.size() <= 200))
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.isActive is bool;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['name', 'categoryId', 'categoryName', 'price', 'isVeg', 'isAvailable', 'prepTimeMins'])
+        && data.keys().hasOnly([
+          'name', 'description', 'categoryId', 'categoryName', 'price', 'discountedPrice',
+          'isVeg', 'isAvailable', 'prepTimeMins', 'unitLabel', 'imageUrl', 'visualTheme',
+          'isPopular', 'isRecommended', 'isTodaySpecial', 'isBestSeller', 'customizations', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && data.categoryId is string && data.categoryId.size() > 0 && data.categoryId.size() <= 80
+        && data.categoryName is string && data.categoryName.size() > 0 && data.categoryName.size() <= 60
+        && data.price is number && data.price >= 0 && data.price <= 50000
+        && (!('discountedPrice' in data) || (data.discountedPrice is number && data.discountedPrice >= 0 && data.discountedPrice <= data.price))
+        && data.isVeg is bool
+        && data.isAvailable is bool
+        && data.prepTimeMins is number && data.prepTimeMins >= 1 && data.prepTimeMins <= 240
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('customizations' in data) || (data.customizations is list && data.customizations.size() <= 12));
+    }
+
+    function isValidCoupon(data) {
+      return data.keys().hasAll(['code', 'type', 'value', 'minOrderAmount', 'isActive'])
+        && data.keys().hasOnly([
+          'code', 'description', 'type', 'value', 'minOrderAmount', 'maxDiscount',
+          'usageLimit', 'usedCount', 'firstOrderOnly', 'expiresAt', 'isActive', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 32
+        && data.type in ['percent', 'fixed']
+        && data.value is number && data.value > 0 && data.value <= 10000
+        && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 50000
+        && data.isActive is bool;
+    }
+
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'role', 'savedAddresses', 'favorites', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.name is string && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && data.role in ['customer', 'owner', 'kitchen', 'delivery']
+        && (!('savedAddresses' in data) || (data.savedAddresses is list && data.savedAddresses.size() <= 10))
+        && (!('favorites' in data) || (data.favorites is list && data.favorites.size() <= 60));
+    }
+
+    function isValidStaff(data) {
+      return data.keys().hasAll(['name', 'email', 'phone', 'role', 'isActive'])
+        && data.keys().hasOnly(['name', 'email', 'phone', 'role', 'vehicleInfo', 'isActive', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 24
+        && data.role in ['owner', 'kitchen', 'delivery']
+        && (!('vehicleInfo' in data) || (data.vehicleInfo is string && data.vehicleInfo.size() <= 100))
+        && data.isActive is bool;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'idempotencyKey', 'customerUid', 'customerName', 'customerPhone',
+          'address', 'deliveryLat', 'deliveryLng', 'distanceKm', 'items',
+          'subtotal', 'deliveryCharge', 'taxAmount', 'totalAmount',
+          'paymentMethod', 'paymentStatus', 'status'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber', 'idempotencyKey', 'customerUid', 'customerName', 'customerPhone',
+          'address', 'landmark', 'deliveryLat', 'deliveryLng', 'distanceKm', 'estimatedMins',
+          'instructions', 'items', 'subtotal', 'discountAmount', 'couponCode',
+          'deliveryCharge', 'taxAmount', 'totalAmount', 'paymentMethod', 'paymentStatus',
+          'paymentRef', 'status', 'assignedDeliveryEmail', 'assignedDeliveryName',
+          'cancelReason', 'refundNote', 'statusHistory', 'createdAt', 'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() > 0 && data.orderNumber.size() <= 40
+        && data.idempotencyKey is string && data.idempotencyKey.size() > 4 && data.idempotencyKey.size() <= 80
+        && data.customerUid is string && data.customerUid.size() > 0 && data.customerUid.size() <= 128
+        && data.customerName is string && data.customerName.size() > 0 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 24
+        && data.address is string && data.address.size() > 3 && data.address.size() <= 350
+        && (!('landmark' in data) || (data.landmark is string && data.landmark.size() <= 160))
+        && data.deliveryLat is number && data.deliveryLat >= -90 && data.deliveryLat <= 90
+        && data.deliveryLng is number && data.deliveryLng >= -180 && data.deliveryLng <= 180
+        && data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 50
+        && data.items is list && data.items.size() > 0 && data.items.size() <= 50
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000
+        && (!('discountAmount' in data) || (data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= data.subtotal))
+        && data.deliveryCharge is number && data.deliveryCharge >= 0 && data.deliveryCharge <= 5000
+        && data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 100000
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 600000
+        && data.paymentMethod in ['UPI', 'COD', 'ONLINE', 'CARD']
+        && data.paymentStatus in ['pending', 'paid', 'failed', 'refund_pending', 'refunded']
+        && data.status in ['received', 'accepted', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'cancelled']
+        && (!('statusHistory' in data) || (data.statusHistory is list && data.statusHistory.size() <= 25));
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll(['customerUid', 'customerName', 'subject', 'message', 'status'])
+        && data.keys().hasOnly([
+          'orderNumber', 'customerUid', 'customerName', 'customerPhone',
+          'subject', 'message', 'status', 'resolutionNote', 'createdAt', 'updatedAt'
+        ])
+        && data.customerUid is string && data.customerUid.size() <= 128
+        && data.customerName is string && data.customerName.size() <= 100
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 120
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 600
+        && data.status in ['open', 'resolved']
+        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 400));
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'actorRole', 'action', 'entityType', 'entityId'])
+        && data.keys().hasOnly(['actorUid', 'actorName', 'actorRole', 'action', 'entityType', 'entityId', 'details', 'createdAt'])
+        && data.actorUid == request.auth.uid
+        && data.actorName is string && data.actorName.size() <= 100
+        && data.actorRole is string && data.actorRole.size() <= 24
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 80
+        && data.entityType is string && data.entityType.size() > 0 && data.entityType.size() <= 40
+        && data.entityId is string && data.entityId.size() <= 100
+        && (!('details' in data) || (data.details is string && data.details.size() <= 400));
+    }
+
+    // Startup connection probe
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Public catalog & store configuration
+    match /config/store {
+      allow get: if true;
+      allow create, update: if isOwner() && isValidStoreConfig(incoming());
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isOwner() && isValidId(categoryId) && isValidCategory(incoming());
+      allow delete: if isOwner() && isValidId(categoryId);
+    }
+
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create, update: if isOwner() && isValidId(itemId) && isValidMenuItem(incoming());
+      allow delete: if isOwner() && isValidId(itemId);
+    }
+
+    match /coupons/{couponId} {
+      allow get: if isValidId(couponId);
+      allow list: if true;
+      allow create, update: if isOwner() && isValidId(couponId) && isValidCoupon(incoming());
+      allow delete: if isOwner() && isValidId(couponId);
+    }
+
+    // Private customer profiles (PII isolation)
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isOwner());
+      allow list: if isOwner();
+      allow create: if isVerified() && isValidId(userId) && request.auth.uid == userId
+        && isValidUser(incoming(), userId)
+        && (incoming().role == 'customer' || isOwner());
+      allow update: if isVerified() && isValidId(userId) && isValidUser(incoming(), userId) && (
+        isOwner() || (
+          request.auth.uid == userId
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'savedAddresses', 'favorites', 'updatedAt'])
+        )
+      );
+    }
+
+    // Staff roster for RBAC
+    match /staff/{staffId} {
+      allow get: if isVerified() && isValidId(staffId) && (isOwner() || userEmail() == staffId);
+      allow list: if isOwner();
+      allow create, update: if isOwner() && isValidId(staffId) && isValidStaff(incoming());
+      allow delete: if isOwner() && isValidId(staffId);
+    }
+
+    // Orders with strict RBAC and tiered field updates
+    match /orders/{orderId} {
+      allow get: if isVerified() && isValidId(orderId) && (
+        isOwner()
+        || existing().customerUid == request.auth.uid
+        || (hasStaffRole('kitchen') && existing().status in ['accepted', 'preparing', 'ready'])
+        || (hasStaffRole('delivery') && existing().assignedDeliveryEmail == userEmail())
+      );
+
+      allow list: if isVerified() && (
+        isOwner()
+        || resource.data.customerUid == request.auth.uid
+        || (hasStaffRole('kitchen') && resource.data.status in ['accepted', 'preparing', 'ready'])
+        || (hasStaffRole('delivery') && resource.data.assignedDeliveryEmail == userEmail())
+      );
+
+      allow create: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().status == 'received'
+        && (
+          (!exists(/databases/$(database)/documents/config/store) && incoming().distanceKm <= 10)
+          || (exists(/databases/$(database)/documents/config/store) && incoming().distanceKm <= get(/databases/$(database)/documents/config/store).data.deliveryRadiusKm)
+        );
+
+      allow update: if isVerified() && isValidId(orderId) && isValidOrder(incoming()) && (
+        // Tier 1: Owner full operational control (immutable identifiers stay fixed)
+        (isOwner()
+          && incoming().orderNumber == existing().orderNumber
+          && incoming().customerUid == existing().customerUid
+          && incoming().idempotencyKey == existing().idempotencyKey)
+        // Tier 2: Kitchen staff can only advance prep status
+        || (hasStaffRole('kitchen')
+          && existing().status in ['accepted', 'preparing']
+          && incoming().status in ['preparing', 'ready']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusHistory', 'updatedAt']))
+        // Tier 3: Assigned delivery staff can only mark picked up / delivered / COD paid
+        || (hasStaffRole('delivery')
+          && existing().assignedDeliveryEmail == userEmail()
+          && existing().status in ['ready', 'out_for_delivery']
+          && incoming().status in ['out_for_delivery', 'delivered']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'statusHistory', 'updatedAt']))
+        // Tier 4: Customer can only cancel their own order before acceptance
+        || (existing().customerUid == request.auth.uid
+          && existing().status == 'received'
+          && incoming().status == 'cancelled'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancelReason', 'statusHistory', 'updatedAt']))
+      );
+
+      allow delete: if false;
+    }
+
+    // Complaints
+    match /complaints/{complaintId} {
+      allow get: if isVerified() && isValidId(complaintId) && (isOwner() || existing().customerUid == request.auth.uid);
+      allow list: if isVerified() && (isOwner() || resource.data.customerUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(complaintId) && isValidComplaint(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().status == 'open';
+      allow update: if isOwner() && isValidId(complaintId) && isValidComplaint(incoming());
+    }
+
+    // Immutable audit logs
+    match /auditLogs/{logId} {
+      allow get: if isOwner() && isValidId(logId);
+      allow list: if isOwner();
+      allow create: if isVerified() && isValidId(logId) && isValidAuditLog(incoming()) && (isAnyStaff() || incoming().action == 'order_placed');
+      allow update, delete: if false;
+    }
+  }
+}
